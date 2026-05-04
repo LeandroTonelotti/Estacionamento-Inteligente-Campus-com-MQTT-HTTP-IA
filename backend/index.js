@@ -89,6 +89,25 @@ const swaggerDoc = {
         }
       }
     },
+    
+    "/api/v1/recommendation": {
+      get: {
+        tags: ["Operacional"],
+        summary: "Sugestão de setor",
+        parameters: [
+          {
+            name: "fromSector",
+            in: "query",
+            required: true,
+            schema: { type: "string", example: "A" }
+          }
+        ],
+        responses: {
+          200: { description: "Recomendação gerada" },
+          400: { description: "Parâmetro inválido" }
+        }
+      }
+    },
 
     "/api/v1/occupied-spots": {
       get: {
@@ -324,6 +343,82 @@ app.get('/api/v1/sectors/:sectorId/free-spots', async (req, res) => {
   }
 });
 
+app.get('/api/v1/recommendation', async (req, res) => {
+  try {
+    const { fromSector } = req.query;
+
+    if (!fromSector) {
+      return res.status(400).json({
+        error: 'Informe fromSector. Ex: /recommendation?fromSector=A'
+      });
+    }
+
+    const result = await pool.query(`
+      SELECT
+        sectorId,
+        COUNT(*) FILTER (WHERE currentState = 'OCCUPIED') AS occupiedCount,
+        COUNT(*) FILTER (WHERE currentState = 'FREE') AS freeCount,
+        COUNT(*) AS total
+      FROM spots
+      GROUP BY sectorId
+    `);
+
+    const sectors = result.rows;
+
+    const from = sectors.find(
+      s => s.sectorid === fromSector.toUpperCase()
+    );
+
+    if (!from) {
+      return res.status(404).json({
+        error: 'Setor não encontrado'
+      });
+    }
+
+    const occupied = Number(from.occupiedcount);
+    const total = Number(from.total);
+
+    const occupancyRate = total === 0 ? 0 : occupied / total;
+
+    // 🔥 REGRA: só recomenda se >= 90%
+    if (occupancyRate < 0.9) {
+      return res.json({
+        message: `Setor ${fromSector} ainda não está lotado`,
+        occupancyRate: (occupancyRate * 100).toFixed(2) + "%"
+      });
+    }
+
+    // pega melhor setor
+    const best = sectors
+      .filter(s => s.sectorid !== fromSector.toUpperCase())
+      .sort((a, b) => Number(b.freecount) - Number(a.freecount))[0];
+
+    if (!best) {
+      return res.json({
+        message: 'Sem recomendação disponível'
+      });
+    }
+
+    const reason = `Setor ${fromSector} com ${(occupancyRate * 100).toFixed(0)}% de ocupação; setor ${best.sectorid} possui ${best.freecount} vagas livres`;
+
+    // salva no banco
+    await pool.query(`
+      INSERT INTO recommendations_log (ts, fromSector, recommendedSector, reason)
+      VALUES (NOW(), $1, $2, $3)
+    `, [fromSector, best.sectorid, reason]);
+
+    res.json({
+      fromSector,
+      recommendedSector: best.sectorid,
+      reason,
+      ts: new Date().toISOString()
+    });
+
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/v1/occupied-spots', async (req, res) => {
   try {
     const result = await pool.query(`
@@ -337,6 +432,28 @@ app.get('/api/v1/occupied-spots', async (req, res) => {
       count: result.rows.length,
       spots: result.rows
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/v1/reports/turnover', async (req, res) => {
+  try {
+    const { sectorId, from, to } = req.query;
+
+    const result = await pool.query(`
+      SELECT COUNT(*) AS turnover
+      FROM parking_events
+      WHERE sectorId = $1
+      AND state = 'OCCUPIED'
+      AND ts BETWEEN $2 AND $3
+    `, [sectorId, from, to]);
+
+    res.json({
+      sectorId,
+      turnover: Number(result.rows[0].turnover)
+    });
+
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

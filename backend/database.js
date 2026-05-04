@@ -1,7 +1,7 @@
 const { Pool } = require('pg');
 
 const pool = new Pool({
-  host: 'localhost', // 👈 MUDA ISSO
+  host: 'localhost',
   port: 5432,
   user: 'postgres',
   password: 'postgres',
@@ -18,14 +18,15 @@ async function initDb() {
       lastEventId TEXT
     );
 
-    CREATE TABLE IF NOT EXISTS spot_events (
-      eventId TEXT PRIMARY KEY,
-      ts TIMESTAMP,
-      sectorId TEXT,
-      spotId TEXT,
-      state TEXT,
-      rawPayloadJson JSONB
-    );
+    CREATE TABLE IF NOT EXISTS parking_events (
+    eventId TEXT PRIMARY KEY,
+    ts TIMESTAMP,
+    sectorId TEXT,
+    spotId TEXT,
+    state TEXT,
+    source TEXT,
+    rawPayloadJson JSONB
+  );
 
     CREATE TABLE IF NOT EXISTS recommendations_log (
       id SERIAL PRIMARY KEY,
