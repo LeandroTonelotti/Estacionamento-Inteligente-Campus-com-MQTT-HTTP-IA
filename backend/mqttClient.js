@@ -1,12 +1,17 @@
 const mqtt = require('mqtt');
 const { pool } = require('./database');
 
-const client = mqtt.connect('mqtt://mosquitto:1883');
+const mqttUrl = process.env.MQTT_URL || 'mqtt://localhost:1883';
+const client = mqtt.connect(mqttUrl);
 
 client.on('connect', () => {
-  console.log('📡 MQTT conectado');
+  console.log('📡 MQTT conectado em', mqttUrl);
 
-  client.subscribe('campus/parking/sectors/+/spots/+/events');
+  client.subscribe('campus/parking/sectors/+/spots/+/info', { qos: 1 }, (err) => {
+    if (err) {
+      console.error('Erro na subscription MQTT:', err.message);
+    }
+  });
 });
 
 client.on('message', async (topic, message) => {

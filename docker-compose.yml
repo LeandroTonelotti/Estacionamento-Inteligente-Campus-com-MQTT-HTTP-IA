@@ -32,5 +32,15 @@ services:
     volumes:
       - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
 
+  node-red:
+    image: nodered/node-red:latest
+    container_name: node-red
+    depends_on:
+      - mosquitto
+    ports:
+      - "1880:1880"
+    environment:
+      - TZ=America/Sao_Paulo
+
 volumes:
   timescale_data:

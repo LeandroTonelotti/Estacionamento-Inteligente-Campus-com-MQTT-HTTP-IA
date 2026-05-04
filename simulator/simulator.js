@@ -1,16 +1,22 @@
 const mqtt = require('mqtt');
 const { randomUUID } = require('crypto');
 
-const client = mqtt.connect('mqtt://localhost:1883');
+const mqttUrl = process.env.MQTT_URL || 'mqtt://localhost:1883';
+const client = mqtt.connect(mqttUrl);
 
 client.on('connect', () => {
-  console.log('📡 Simulador conectado ao MQTT');
+  console.log('📡 Simulador conectado ao MQTT em', mqttUrl);
+});
+
+client.on('error', (err) => {
+  console.error('Erro MQTT:', err.message);
 });
 
 const sectors = ['A', 'B', 'C'];
 const spots = [];
 
-const TIME_SCALE = 1000;
+// 1 segundo real = 1 minuto simulado
+const SIMULATED_MINUTE = 1000;
 
 sectors.forEach(sector => {
   for (let i = 1; i <= 30; i++) {
@@ -25,11 +31,17 @@ sectors.forEach(sector => {
 });
 
 function randomStayTime() {
-  return (Math.random() * (360 - 30) + 30) * TIME_SCALE;
+  const minMinutes = 30;
+  const maxMinutes = 360;
+
+  const simulatedMinutes =
+    Math.random() * (maxMinutes - minMinutes) + minMinutes;
+
+  return simulatedMinutes * SIMULATED_MINUTE;
 }
 
 function publishEvent(spot) {
-  const topic = `campus/parking/sectors/${spot.sectorId}/spots/${spot.spotId}/events`;
+  const topic = `campus/parking/sectors/${spot.sectorId}/spots/${spot.spotId}/info`;
 
   const payload = {
     eventId: randomUUID(),
@@ -40,7 +52,11 @@ function publishEvent(spot) {
     source: 'sensor'
   };
 
-  client.publish(topic, JSON.stringify(payload));
+  client.publish(topic, JSON.stringify(payload), { qos: 1 }, (err) => {
+    if (err) {
+      console.error('Erro ao publicar evento MQTT:', err.message);
+    }
+  });
 
   console.log('📤', payload);
 }
@@ -58,5 +74,6 @@ function simulateSpot(spot) {
 }
 
 console.log('🚀 Simulador iniciado');
+console.log('⏱️ 1 segundo real = 1 minuto simulado');
 
 spots.forEach(simulateSpot);
