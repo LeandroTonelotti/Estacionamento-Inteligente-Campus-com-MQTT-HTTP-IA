@@ -226,6 +226,7 @@ const swaggerDoc = {
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDoc));
 
+
 // ===============================
 // ROTAS
 // ===============================
@@ -380,7 +381,7 @@ app.get('/api/v1/recommendation', async (req, res) => {
 
     const occupancyRate = total === 0 ? 0 : occupied / total;
 
-    // 🔥 REGRA: só recomenda se >= 90%
+    // Recomendação de 90%
     if (occupancyRate < 0.9) {
       return res.json({
         message: `Setor ${fromSector} ainda não está lotado`,
@@ -388,7 +389,6 @@ app.get('/api/v1/recommendation', async (req, res) => {
       });
     }
 
-    // pega melhor setor
     const best = sectors
       .filter(s => s.sectorid !== fromSector.toUpperCase())
       .sort((a, b) => Number(b.freecount) - Number(a.freecount))[0];
@@ -401,7 +401,6 @@ app.get('/api/v1/recommendation', async (req, res) => {
 
     const reason = `Setor ${fromSector} com ${(occupancyRate * 100).toFixed(0)}% de ocupação; setor ${best.sectorid} possui ${best.freecount} vagas livres`;
 
-    // salva no banco
     await pool.query(`
       INSERT INTO recommendations_log (ts, fromSector, recommendedSector, reason)
       VALUES (NOW(), $1, $2, $3)
@@ -472,7 +471,7 @@ app.post('/api/v1/occupied-spots', async (req, res) => {
     const normalizedSpotId = spotId.toUpperCase();
     const sectorId = normalizedSpotId.split('-')[0];
 
-    // 🔥 BUSCA ESTADO ATUAL
+
     const current = await pool.query(
       'SELECT currentState FROM spots WHERE spotId = $1',
       [normalizedSpotId]
@@ -484,14 +483,13 @@ app.post('/api/v1/occupied-spots', async (req, res) => {
       });
     }
 
-    // 🔥 VERIFICA SE JÁ ESTÁ OCUPADA
+    // VERIFICA SE JÁ ESTÁ OCUPADA
     if (current.rows[0].currentstate === 'OCCUPIED') {
       return res.status(400).json({
         error: 'Vaga já ocupada'
       });
     }
 
-    // 🔥 ATUALIZA
     const update = await pool.query(`
       UPDATE spots
       SET currentState = 'OCCUPIED',
@@ -636,6 +634,6 @@ app.get('/', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`🚀 http://localhost:${PORT}`);
-  console.log(`📜 Swagger: http://localhost:${PORT}/api-docs`);
+  console.log(`http://localhost:${PORT}`);
+  console.log(`Swagger: http://localhost:${PORT}/api-docs`);
 });

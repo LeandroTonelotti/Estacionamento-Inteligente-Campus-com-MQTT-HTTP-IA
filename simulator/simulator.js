@@ -15,7 +15,6 @@ client.on('error', (err) => {
 const sectors = ['A', 'B', 'C'];
 const spots = [];
 
-// 1 segundo real = 1 minuto simulado
 const SIMULATED_MINUTE = 1000;
 
 sectors.forEach(sector => {
@@ -73,7 +72,7 @@ function simulateSpot(spot) {
   setTimeout(changeState, Math.random() * 2000);
 }
 
-console.log('🚀 Simulador iniciado');
-console.log('⏱️ 1 segundo real = 1 minuto simulado');
+console.log('Simulador iniciado');
+console.log('1 segundo real = 1 minuto simulado');
 
 spots.forEach(simulateSpot);
